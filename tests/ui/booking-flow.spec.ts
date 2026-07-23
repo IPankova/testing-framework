@@ -66,5 +66,6 @@ test.describe('UI — Booking flow', () => {
     await expect(adminPage.createRoomButton).toBeVisible();
 
     await expect(adminPage.createRoomButton).toBeEnabled();
+    expect(true).toBe(false); 
   });
 });

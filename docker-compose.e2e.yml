@@ -13,4 +13,7 @@ services:
       - MESSAGE_API_URL=http://host.docker.internal:3006/message/
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    volumes:
+      - ./test-results:/workspace/test-results
+      - ./playwright-report:/workspace/playwright-report
     command: npm run test
