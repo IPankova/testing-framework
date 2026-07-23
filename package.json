@@ -1,0 +1,22 @@
+{
+  "name": "qa-automation-framework",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "test:ui": "playwright test tests/ui",
+    "test:api": "playwright test tests/api",
+    "test:headed": "playwright test --headed",
+    "test:debug": "playwright test --debug --headed --workers=1",
+    "typecheck": "tsc --noEmit",
+    "report": "playwright show-report",
+    "docker:test": "docker compose -f docker-compose.e2e.yml up --build --abort-on-container-exit --exit-code-from playwright"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.54.1",
+    "@types/node": "^22.0.0",
+    "dotenv": "^16.6.0",
+    "typescript": "^5.7.3"
+  }
+}

@@ -1,0 +1,16 @@
+services:
+  playwright:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      - CI=true
+      - TARGET_ENV=dev
+      - BASE_URL=http://host.docker.internal:8080
+      - AUTH_API_URL=http://host.docker.internal:3004/auth/
+      - BOOKING_API_URL=http://host.docker.internal:3000/booking/
+      - ROOM_API_URL=http://host.docker.internal:3001/room/
+      - MESSAGE_API_URL=http://host.docker.internal:3006/message/
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    command: npm run test
