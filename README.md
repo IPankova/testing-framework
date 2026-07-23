@@ -19,8 +19,14 @@ This single command builds the container, installs dependencies via `npm ci`, an
 
 To switch environment, set `TARGET_ENV` before running:
 
+**Linux / macOS / WSL:**
 ```bash
 TARGET_ENV=staging docker compose -f docker-compose.e2e.yml up --build --abort-on-container-exit --exit-code-from playwright
+```
+
+**Windows (PowerShell):**
+```powershell
+$env:TARGET_ENV = 'staging'; docker compose -f docker-compose.e2e.yml up --build --abort-on-container-exit --exit-code-from playwright
 ```
 
 ## Local Development

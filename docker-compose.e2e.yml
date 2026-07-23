@@ -5,7 +5,7 @@ services:
       dockerfile: Dockerfile
     environment:
       - CI=true
-      - TARGET_ENV=dev
+      - TARGET_ENV=${TARGET_ENV:-dev}
       - BASE_URL=http://host.docker.internal:8080
       - AUTH_API_URL=http://host.docker.internal:3004/auth/
       - BOOKING_API_URL=http://host.docker.internal:3000/booking/
