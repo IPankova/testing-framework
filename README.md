@@ -224,3 +224,179 @@ qa-automation-framework/
 ├── playwright.config.ts
 └── tsconfig.json
 ```
+
+---
+
+## Architecture Diagram
+
+```mermaid
+flowchart TD
+    subgraph Config["Configuration Layer"]
+        ENV["config/env.ts\n(env-aware loader)"]
+        PC["playwright.config.ts\n(timeouts, retries, reporters)"]
+    end
+
+    subgraph Fixtures["Fixture Layer (DI / Setup-Teardown)"]
+        AF["authenticatedUserFixture\n(API login → token)"]
+        AS["apiSetupFixture\n(extends auth → creates room)"]
+        BF["bookingDataFixture\n(creates + cleans booking)"]
+        RF["roomDataFixture\n(room queries)"]
+        AF --> AS
+    end
+
+    subgraph Clients["API Client Layer"]
+        BC["BaseApiClient\n(request lifecycle, error handling)"]
+        AuthC["AuthApiClient"]
+        BookC["BookingApiClient"]
+        RoomC["RoomApiClient"]
+        MsgC["MessageApiClient"]
+        BC --> AuthC
+        BC --> BookC
+        BC --> RoomC
+        BC --> MsgC
+    end
+
+    subgraph Pages["Page Object Layer (UI only)"]
+        HP["homePage.ts"]
+        AP["adminPage.ts"]
+        RP["reservationPage.ts"]
+    end
+
+    subgraph Tests["Test Layer"]
+        UI["ui/\nbooking-flow.spec.ts\nroom-management.spec.ts"]
+        API["api/\nauth-api.spec.ts\nbooking-api.spec.ts\nroom-api.spec.ts\nnegative-scenarios.spec.ts"]
+    end
+
+    subgraph Target["Target System (Restful Booker Platform)"]
+        direction LR
+        UIAPP["UI (Browser)"]
+        APIAPP["REST API"]
+    end
+
+    ENV --> PC
+    PC --> Fixtures
+    Fixtures --> Clients
+    Clients --> APIAPP
+    Fixtures --> Pages
+    Pages --> UIAPP
+    Tests --> Fixtures
+    Tests --> Pages
+    Tests --> Clients
+```
+
+**Layer responsibilities:**
+
+| Layer | Role |
+|---|---|
+| **Config** | Resolves environment URLs and secrets at startup; no test code reads `process.env` directly |
+| **API Clients** | One class per microservice; `BaseApiClient` owns request lifecycle and error translation |
+| **Fixtures** | Playwright DI system — compose setup/teardown logic; tests declare what they need, not how to get it |
+| **Page Objects** | Encapsulate browser selectors and user interactions; tests express intent, not DOM queries |
+| **Tests** | Pure assertions — no setup logic, no raw API calls, no selectors |
+
+---
+
+## Onboarding Guide
+
+### 1. Prerequisites
+
+| Tool | Version | Purpose |
+|---|---|---|
+| Node.js | 20+ | Running tests locally |
+| Docker | any | Running the full suite in a container |
+| Git | any | Cloning the repo |
+
+### 2. First-time setup (local)
+
+```bash
+# 1. Clone and enter the project
+git clone <repo-url>
+cd qa-automation-framework
+
+# 2. Install dependencies
+npm install
+
+# 3. Install the Chromium browser used by Playwright
+npx playwright install --with-deps chromium
+
+# 4. Run the full test suite against the local dev environment
+npm test
+```
+
+The default environment (`dev`) points to a locally running instance of the Restful Booker Platform. Make sure the target app is up before running tests.
+
+### 3. Running with Docker (no Node.js required)
+
+```bash
+docker compose -f docker-compose.e2e.yml up --build --abort-on-container-exit --exit-code-from playwright
+```
+
+### 4. Project layout — where things live
+
+| You want to… | Look in… |
+|---|---|
+| Add a new API test | `tests/api/` |
+| Add a new UI / E2E test | `tests/ui/` |
+| Add a new page interaction | `pages/` |
+| Add a new API client for a new service | `api-clients/` (extend `BaseApiClient`) |
+| Change environment URLs or credentials | `config/env.ts` + `.env.<environment>` |
+| Share test setup logic across tests | `fixtures/` |
+| Add shared TypeScript types | `types/api.ts` |
+| Add date/string utilities | `utils/helpers.ts` |
+
+### 5. Writing your first test
+
+**API test example** — create `tests/api/my-feature.spec.ts`:
+
+```typescript
+import { test, expect } from '@playwright/test';
+import { BookingApiClient } from '../../api-clients/bookingApiClient';
+
+test('should return 200 for a valid booking', async ({ request }) => {
+  const client = new BookingApiClient(request);
+  const response = await client.getBooking(1);
+  expect(response.status()).toBe(200);
+});
+```
+
+**UI test example** — use a fixture so setup/teardown is automatic:
+
+```typescript
+import { test, expect } from '../../fixtures/apiSetupFixture';
+
+test('room appears on the home page', async ({ page, room }) => {
+  await page.goto('/');
+  await expect(page.getByText(room.roomName)).toBeVisible();
+});
+```
+
+### 6. Viewing test results
+
+After a local run, open the HTML report:
+
+```bash
+npx playwright show-report
+```
+
+For a failed run, traces (screenshots + network + DOM snapshots) are saved automatically in `test-results/`. Open them with:
+
+```bash
+npx playwright show-trace test-results/<test-folder>/trace.zip
+```
+
+### 7. Environment switching
+
+```bash
+ENV=staging npm test           # run against staging
+TARGET_ENV=prod npm test       # run against production-like env
+STAGING_PASSWORD=secret123 ENV=staging npm test   # with injected secret
+```
+
+### 8. Common issues
+
+| Symptom | Likely cause | Fix |
+|---|---|---|
+| `net::ERR_CONNECTION_REFUSED` | Target app not running | Start the Restful Booker Platform locally |
+| `browserType.launch: Executable doesn't exist` | Browser not installed | Run `npx playwright install --with-deps chromium` |
+| Tests fail only in CI | Timing sensitivity | Check `retries` in `playwright.config.ts`; inspect the trace |
+| `401 Unauthorized` in API tests | Wrong credentials | Check `.env.dev` or injected `*_PASSWORD` variable |

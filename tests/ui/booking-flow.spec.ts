@@ -1,10 +1,11 @@
 import { request } from '@playwright/test';
-import { test, expect } from '../../fixtures/authenticatedUserFixture.js';
+import { test, expect } from '../../fixtures/apiSetupFixture.js';
 import { AdminPage } from '../../pages/adminPage.js';
 import { HomePage } from '../../pages/homePage.js';
 import { ReservationPage } from '../../pages/reservationPage.js';
 import { BookingApiClient } from '../../api-clients/bookingApiClient.js';
 import { env } from '../../config/env.js';
+import { futureDate } from '../../utils/helpers.js';
 
 test.describe('UI — Booking flow', () => {
   test('home page loads with the welcome heading', async ({ page }) => {
@@ -14,26 +15,26 @@ test.describe('UI — Booking flow', () => {
     await expect(homePage.heading).toBeVisible();
   });
 
-  test('reservation page displays room details and price summary', async ({ page }) => {
+  test('reservation page displays room details and price summary', async ({ page, createdRoom }) => {
     const reservationPage = new ReservationPage(page);
-    await reservationPage.goto(1, '2026-08-01', '2026-08-03');
+    await reservationPage.goto(createdRoom.roomid, futureDate(30), futureDate(32));
 
     await expect(reservationPage.roomHeading).toBeVisible();
     await expect(reservationPage.priceSummary).toBeVisible();
   });
 
-  test('visitor can submit a room booking end-to-end', async ({ page, authToken }) => {
-    // snapshot existing booking IDs for room 1 before the UI action
+  test('visitor can submit a room booking end-to-end', async ({ page, authToken, createdRoom }) => {
+    // snapshot existing booking IDs for the created room before the UI action
     const authContext = await request.newContext({
       baseURL: env.bookingApiUrl,
       extraHTTPHeaders: { Cookie: `token=${authToken}` },
     });
     const bookingClient = new BookingApiClient(authContext);
-    const { bookings: before } = await bookingClient.getBookings(1);
+    const { bookings: before } = await bookingClient.getBookings(createdRoom.roomid);
     const existingIds = new Set(before.map(b => b.bookingid));
 
     const reservationPage = new ReservationPage(page);
-    await reservationPage.goto(1, '2027-06-01', '2027-06-03');
+    await reservationPage.goto(createdRoom.roomid, futureDate(60), futureDate(62));
     await reservationPage.reserve();
     await reservationPage.fillAndSubmitBooking({
       firstname: 'Jane',
@@ -44,7 +45,7 @@ test.describe('UI — Booking flow', () => {
     await expect(reservationPage.confirmation).toBeVisible();
 
     try {
-      const { bookings: after } = await bookingClient.getBookings(1);
+      const { bookings: after } = await bookingClient.getBookings(createdRoom.roomid);
       const created = after.find(b => !existingIds.has(b.bookingid));
       if (created) await bookingClient.deleteBooking(created.bookingid);
     } finally {

@@ -10,7 +10,8 @@ export const roomDataTest = base.extend<{ roomApiClient: RoomApiClient; roomId: 
 
   roomId: async ({ roomApiClient }, use) => {
     const { rooms } = await roomApiClient.getRooms();
-    await use(rooms?.[0]?.roomid ?? 1);
+    if (!rooms?.length) throw new Error('roomId fixture: no rooms found — ensure at least one room exists before running room-dependent tests.');
+    await use(rooms[0].roomid);
   },
 });
 
